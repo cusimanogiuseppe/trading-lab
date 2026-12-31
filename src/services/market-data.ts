@@ -5,7 +5,16 @@ import { loadCsv, read, write } from './storage';
 import { splitLive, TF_SECONDS } from './timeframes';
 import { fetchTwelve } from './twelvedata';
 
-const TWELVE_TTL_MS: Record<Timeframe, number> = { '1h': 10 * 60e3, '4h': 30 * 60e3, '1d': 60 * 60e3 };
+const MIN_REFRESH_MS = 15 * 60e3;
+const DAILY_BUDGET = 700; // il piano gratuito ne concede 800: resta margine per gli aggiornamenti manuali
+
+/**
+ * Ogni quanto aggiornare da soli gli strumenti Twelve Data: 15 minuti, o di piu' se sono
+ * tanti, cosi' anche con l'app aperta 24 ore non si supera il limite giornaliero.
+ */
+export function stockRefreshMs(count: number): number {
+  return Math.max(MIN_REFRESH_MS, Math.ceil((count * 86400e3) / DAILY_BUDGET));
+}
 
 function dataset(all: Candle[], source: Source, tfSeconds: number, fetchedAt = Date.now()): Dataset {
   const canBeLive = source === 'binance' || source === 'twelvedata';
@@ -37,7 +46,7 @@ export async function loadDataset(asset: Asset, tf: Timeframe, twelveKey: string
 
   const cacheKey = `cache.${asset.symbol}.${tf}`;
   const cached = read<{ at: number; candles: Candle[] } | null>(cacheKey, null);
-  if (!force && cached && Date.now() - cached.at < TWELVE_TTL_MS[tf]) {
+  if (!force && cached && Date.now() - cached.at < MIN_REFRESH_MS) {
     return dataset(cached.candles, source, tfSeconds, cached.at);
   }
   const candles = await fetchTwelve(asset.symbol, tf, twelveKey);

@@ -1,6 +1,6 @@
 import { ArrowLeft, RefreshCw, Trash2 } from 'lucide-react';
 import type { Analysis } from '../engine/analysis';
-import { fmt, when } from '../format';
+import { fmt, updatedAt, when } from '../format';
 import { tfLabel } from '../services/timeframes';
 import type { Asset, LoadState, PaperTrade, Settings } from '../types';
 import { BacktestPanel } from './BacktestPanel';
@@ -28,7 +28,7 @@ export function AssetDetail({ asset, state, analysis, settings, equity, committe
             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
               <span className="text-xl font-semibold text-fg tabular-nums">{fmt(data.lastPrice)} {asset.quote === 'EUR' ? '€' : '$'}</span>
               <SourceTag source={data.source} />
-              <span>{data.isLive ? 'candela in corso' : `chiusura del ${when(data.candles[data.candles.length - 1].time, data.tfSeconds)}`}, intervallo {tfLabel(data.tfSeconds)}</span>
+              <span>{data.isLive ? 'candela in corso' : `chiusura del ${when(data.candles[data.candles.length - 1].time, data.tfSeconds)}`}, intervallo {tfLabel(data.tfSeconds)}{(data.source === 'binance' || data.source === 'twelvedata') && `, scaricato alle ${updatedAt(data.fetchedAt)}`}</span>
             </p>
           )}
         </div>

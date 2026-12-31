@@ -38,8 +38,9 @@ restano solo nel tuo browser.
 | Mercato | Fonte | Se non disponibile |
 | --- | --- | --- |
 | Crypto | API pubblica Binance, aggiornata ogni 60 secondi | Errore visibile, nessun segnale |
-| Azioni, ETF, oro | CSV caricato, altrimenti Twelve Data con la tua chiave | Senza chiave e CSV: banner **MODALITÀ DEMO** |
+| Azioni, ETF, oro | CSV caricato, altrimenti Twelve Data con la tua chiave, aggiornata ogni 15 minuti (di più oltre 7 strumenti, per restare nel piano gratuito) | Senza chiave e CSV: banner **MODALITÀ DEMO** |
 
+- L'aggiornamento automatico funziona solo con l'app aperta e in primo piano. I CSV non si aggiornano da soli.
 - Un errore di una fonte reale non viene mai coperto con dati demo.
 - Le serie demo partono da 100, così non si confondono con prezzi veri.
 - Il CSV richiede data, apertura, massimo, minimo e chiusura. Il volume è facoltativo. Vengono conservate le ultime 3000 candele.

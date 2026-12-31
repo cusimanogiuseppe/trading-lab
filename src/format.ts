@@ -16,6 +16,13 @@ export function when(sec: number, tfSeconds: number): string {
     : new Date(sec * 1000).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+/** Ora dell'ultimo scaricamento; con la data se non e' di oggi. */
+export function updatedAt(ms: number): string {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })} ${time}`;
+}
+
 export function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement('a');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pairQuote } from './binance';
 import { parseCsv } from './csv';
 import { demoCandles } from './demo';
+import { stockRefreshMs } from './market-data';
 import { DEFAULT_SETTINGS, makeBackup, parseBackup } from './storage';
 import { splitLive } from './timeframes';
 import { parseTwelve, toTwelveSymbol } from './twelvedata';
@@ -55,6 +56,11 @@ describe('fonti', () => {
     expect(b.at(-2)).toEqual(a.at(-1));
     expect(Math.max(...b.map((c) => c.high))).toBeLessThan(400);
   });
+});
+
+it('aggiornamento automatico: mai oltre 800 richieste al giorno', () => {
+  expect(stockRefreshMs(4)).toBe(15 * 60e3);
+  for (const n of [1, 5, 8, 20, 60]) expect((n * 86400e3) / stockRefreshMs(n)).toBeLessThanOrEqual(700);
 });
 
 it('il backup non contiene la API key', () => {

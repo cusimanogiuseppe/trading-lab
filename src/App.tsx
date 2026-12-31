@@ -11,7 +11,7 @@ import { advancePaperTrade } from './engine/paper';
 import { targets } from './engine/strategy-engine';
 import { closeAtMarket, createTrade, fill, marketFill } from './engine/trade-simulator';
 import { fetchEurUsd } from './services/binance';
-import { loadDataset, sourceFor } from './services/market-data';
+import { loadDataset, sourceFor, stockRefreshMs } from './services/market-data';
 import { DEFAULT_SETTINGS, DEFAULT_WATCHLIST, read, remove, write } from './services/storage';
 import { TF_LABEL, TF_SECONDS } from './services/timeframes';
 import type { Asset, Dataset, LoadState, Market, PaperTrade, Settings, Timeframe } from './types';
@@ -45,7 +45,10 @@ export function App() {
   const [trades, setTrades] = useStored<PaperTrade[]>('trades', () => read<PaperTrade[]>('trades', []), fail);
   const [market, setMarket] = useState<Market>('crypto');
   const [states, setStates] = useState<Record<string, LoadState>>({});
+  const statesRef = useRef(states);
+  statesRef.current = states;
   const requests = useRef<Record<string, number>>({});
+  const lastAttempt = useRef<Record<string, number>>({});
   const hash = useHash();
   const { timeframe, twelveDataKey, eurUsdManual } = settings;
   const patch = useCallback((p: Partial<Settings>) => setSettings((s) => ({ ...s, ...p })), [setSettings]);
@@ -54,6 +57,7 @@ export function App() {
     const key = keyOf(asset.id, tf);
     const id = (requests.current[key] ?? 0) + 1;
     requests.current[key] = id;
+    lastAttempt.current[key] = Date.now();
     const expected = sourceFor(asset, twelveDataKey);
     // I dati di un'altra fonte non restano a schermo durante il caricamento.
     const keep = (s?: LoadState) => (s?.data?.source === expected ? s.data : undefined);
@@ -100,12 +104,22 @@ export function App() {
   useEffect(() => {
     const refresh = () => {
       if (document.hidden) return;
-      for (const { asset, tf } of neededRef.current.values()) if (asset.market === 'crypto') void load(asset, tf);
+      const items = [...neededRef.current];
+      const isTwelve = (a: Asset) => sourceFor(a, twelveDataKey) === 'twelvedata';
+      const stockMs = stockRefreshMs(items.filter(([, i]) => isTwelve(i.asset)).length);
+      for (const [key, { asset, tf }] of items) {
+        if (asset.market === 'crypto') void load(asset, tf);
+        else if (isTwelve(asset)) {
+          const s = statesRef.current[key];
+          const since = s?.status === 'ready' ? s.data.fetchedAt : lastAttempt.current[key] ?? 0;
+          if (s?.status !== 'loading' && Date.now() - since >= stockMs) void load(asset, tf, true);
+        }
+      }
     };
     const timer = setInterval(refresh, POLL_MS);
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [load]);
+  }, [load, twelveDataKey]);
 
   const fetchFx = useCallback(async () => patch({ eurUsd: await fetchEurUsd(), eurUsdManual: false }), [patch]);
   // Finche' il cambio manca si ritenta a ogni ciclo; poi basta quello preso all'avvio.
@@ -176,6 +190,7 @@ export function App() {
   const view: View = hash === 'journal' || hash === 'impostazioni' ? hash : 'segnali';
   const visible = watchlist.filter((a) => a.market === market);
   const rows: Row[] = visible.map((asset) => ({ asset, state: states[keyOf(asset.id, timeframe)], analysis: analyses[asset.id] ?? null }));
+  const stockMinutes = Math.round(stockRefreshMs([...needed.values()].filter((i) => sourceFor(i.asset, twelveDataKey) === 'twelvedata').length) / 60e3);
   const demo = rows.filter((r) => r.state?.data?.source === 'demo').map((r) => r.asset.symbol);
 
   return (
@@ -213,6 +228,11 @@ export function App() {
                 <button className="btn" onClick={() => visible.forEach((a) => void load(a, timeframe, true))}><RefreshCw size={16} aria-hidden /> Aggiorna</button>
               </div>
             </div>
+            <p className="text-xs text-muted">
+              {market === 'crypto' ? 'Con l’app aperta e in primo piano i prezzi si aggiornano da soli ogni minuto.'
+                : twelveDataKey ? `Con l’app aperta e in primo piano i prezzi Twelve Data si aggiornano da soli ogni ${stockMinutes} minuti. I CSV restano fermi.`
+                  : 'L’aggiornamento automatico richiede una API key.'} I segnali cambiano solo a candela chiusa.
+            </p>
             <DemoBanner symbols={demo} />
             <SignalsTable rows={rows} onRemove={removeAsset} />
             <AddAsset key={market} market={market} existing={watchlist} onAdd={(a) => setWatchlist((w) => [...w, a])} />

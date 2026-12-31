@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Analysis } from '../engine/analysis';
-import { fmt } from '../format';
+import { fmt, updatedAt, when } from '../format';
 import type { Asset, LoadState, Signal } from '../types';
 import { SignalBadge, SourceTag } from './ui';
 
@@ -87,7 +87,11 @@ export function SignalsTable({ rows, onRemove }: { rows: Row[]; onRemove: (a: As
                     <>
                       <td className="px-2 py-2 text-right tabular-nums sm:px-3">
                         {fmt(state.data.lastPrice)}
-                        {state.status === 'error' && <span className="block text-xs text-down">non aggiornato</span>}
+                        <span className={`block text-xs ${state.status === 'error' ? 'text-down' : 'text-muted'}`}>
+                          {state.status === 'error' ? `fermo alle ${updatedAt(state.data.fetchedAt)}`
+                            : state.data.source === 'csv' ? when(state.data.candles[state.data.candles.length - 1].time, state.data.tfSeconds)
+                              : state.data.source === 'demo' ? 'inventato' : `ore ${updatedAt(state.data.fetchedAt)}`}
+                        </span>
                       </td>
                       <td className="px-2 py-2 sm:px-3"><SignalBadge state={analysis.signal.state} /></td>
                       <td className="px-2 py-2 text-right tabular-nums sm:px-3">{analysis.signal.score}</td>
